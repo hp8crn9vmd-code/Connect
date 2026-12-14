@@ -1,0 +1,109 @@
+name: Audit original source releases
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/source-release-audit.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Download pinned release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/connect-source-audit"
+          gh release download v --repo "$GITHUB_REPOSITORY" --pattern 'SourceCodes.zip' --pattern 'SourceCodes2.zip' --dir "$RUNNER_TEMP/connect-source-audit"
+          cd "$RUNNER_TEMP/connect-source-audit"
+          printf '%s\n' '76a96f3b685015297f1a404fb3247d980c2b23ef696a24da1f631b2c4c58a6ff  SourceCodes.zip' 'fb3809600952627b20741a9beec84cd736944e91c15a5f515694a4f4bad0c488  SourceCodes2.zip' | sha256sum -c -
+      - name: Inspect archives without executing or publishing source
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, re, stat, tarfile, zipfile, tempfile, shutil, json
+          from collections import Counter
+          ROOT=pathlib.Path(os.environ['RUNNER_TEMP'])/'connect-source-audit'
+          LIMIT=100*1024**2
+          MAX_TOTAL=12*1024**3
+          MAX_MEMBERS=500000
+          key_re=re.compile(rb'-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[A-Z0-9]{16}')
+          name_re=re.compile(r'(?i)^(?:id_rsa|id_ed25519|\.env|.*\.(?:p12|pfx|jks|keystore|key))$')
+          archive_re=re.compile(r'(?i)\.(?:tar(?:\.(?:gz|bz2|xz))?|tgz|tbz2|txz|zip)$')
+          license_re=re.compile(r'(?i)^(?:copying|license|licence|copyright)(?:[.\-_].*)?$')
+          def inspect_path(name, seen, c):
+              p=pathlib.PurePosixPath(name)
+              if not p.parts or p.is_absolute() or '..' in p.parts or '\\' in name or any(ord(x)<32 for x in name) or re.match(r'^[A-Za-z]:',name):
+                  c['unsafe_paths']+=1
+              normalized=str(p)
+              if normalized in seen: c['duplicate_paths']+=1
+              seen.add(normalized)
+              if '.git' in p.parts: c['nested_git_entries']+=1
+              if license_re.match(p.name): c['license_markers']+=1
+              if name_re.match(p.name): c['credential_filename_candidates']+=1
+          def scan_file(f, size, c):
+              c['regular_files']+=1
+              c['uncompressed_bytes']+=size
+              if size>LIMIT: c['oversize_files']+=1
+              if c['uncompressed_bytes']>MAX_TOTAL: raise RuntimeError('Uncompressed byte limit exceeded')
+              tail=b''
+              found=False
+              while True:
+                  b=f.read(1024*1024)
+                  if not b: break
+                  if not found and key_re.search(tail+b): found=True
+                  tail=b[-256:]
+              if found: c['credential_content_candidates']+=1
+          def inspect_archive(path, c, depth=0):
+              if depth>5: raise RuntimeError('Nested archive depth limit exceeded')
+              c['archives']+=1
+              seen=set()
+              def entry(name,size,f):
+                  if archive_re.search(name):
+                      if size>MAX_TOTAL: raise RuntimeError('Nested archive too large')
+                      with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
+                          p=pathlib.Path(tmp)/'archive'
+                          with p.open('wb') as dest: shutil.copyfileobj(f,dest,1024*1024)
+                          inspect_archive(p,c,depth+1)
+                  else:
+                      scan_file(f,size,c)
+              if zipfile.is_zipfile(path):
+                  with zipfile.ZipFile(path) as z:
+                      if sum(i.file_size for i in z.infolist())>MAX_TOTAL: raise RuntimeError('ZIP expansion limit exceeded')
+                      for i in z.infolist():
+                          c['members']+=1
+                          if c['members']>MAX_MEMBERS: raise RuntimeError('Member limit exceeded')
+                          inspect_path(i.filename,seen,c)
+                          mode=i.external_attr>>16
+                          if stat.S_ISLNK(mode): c['links_requiring_review']+=1; continue
+                          if i.is_dir(): c['directories']+=1; continue
+                          with z.open(i) as f: entry(i.filename,i.file_size,f)
+                      if z.testzip() is not None: raise RuntimeError('ZIP CRC check failed')
+              elif tarfile.is_tarfile(path):
+                  with tarfile.open(path,'r:*') as t:
+                      for m in t:
+                          c['members']+=1
+                          if c['members']>MAX_MEMBERS: raise RuntimeError('Member limit exceeded')
+                          inspect_path(m.name,seen,c)
+                          if m.isdir(): c['directories']+=1; continue
+                          if m.issym() or m.islnk(): c['links_requiring_review']+=1; continue
+                          if not m.isfile(): c['special_entries']+=1; continue
+                          with t.extractfile(m) as f: entry(m.name,m.size,f)
+              else: raise RuntimeError('Unrecognized nested archive format')
+          results={}
+          for name in ('SourceCodes.zip','SourceCodes2.zip'):
+              c=Counter()
+              inspect_archive(ROOT/name,c)
+              results[name]=dict(c)
+          summary=pathlib.Path(os.environ['GITHUB_STEP_SUMMARY'])
+          with summary.open('a') as out:
+              out.write('# Original source release audit\n\nBoth release checksums matched. No source was executed, uploaded, or modified.\n\n')
+              for name,counts in results.items():
+                  out.write('## '+name+'\n\n')
+                  for k,v in sorted(counts.items()): out.write(f'- {k}: {v}\n')
+              out.write('\nLicense markers and credential matches are preliminary indicators, not legal clearance or a complete secret scan. Links and any findings require review before public import.\n')
+          print(json.dumps(results,sort_keys=True))
+          PY
