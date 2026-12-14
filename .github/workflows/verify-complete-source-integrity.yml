@@ -1,0 +1,179 @@
+name: Independent complete source integrity verification
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/verify-complete-source-integrity.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Download both original archives and verify SHA-256
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/complete-source-verification"
+          cd "$RUNNER_TEMP/complete-source-verification"
+          gh release download v --repo "$GITHUB_REPOSITORY" --pattern SourceCodes.zip --pattern SourceCodes2.zip
+          printf '%s\n' '76a96f3b685015297f1a404fb3247d980c2b23ef696a24da1f631b2c4c58a6ff  SourceCodes.zip' 'fb3809600952627b20741a9beec84cd736944e91c15a5f515694a4f4bad0c488  SourceCodes2.zip' | sha256sum -c -
+          gh auth setup-git
+          git clone --bare --single-branch --branch main "https://github.com/$GITHUB_REPOSITORY.git" repo.git
+      - name: Compare every original archive member against Git object bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/complete-source-verification/repo.git"
+          python3 - <<'PY'
+          import collections, hashlib, json, os, pathlib, re, subprocess, tarfile, zipfile
+          target=subprocess.check_output(['git','rev-parse','refs/heads/main']).decode().strip()
+          # Read only the imported source trees; never check out or follow archived links.
+          expected={}
+          dirs=set()
+          packages=[]
+          anomalies=[]
+          stats=collections.Counter()
+          def norm(name):
+              p=pathlib.PurePosixPath(name)
+              assert not p.is_absolute() and '..' not in p.parts and '\\' not in name and not any(x.lower()=='.git' for x in p.parts) and not any(ord(x)<32 for x in name), 'Unsafe member path'
+              return str(p)
+          def hashes(reader,size):
+              a=hashlib.sha256()
+              b=hashlib.sha1(b'blob '+str(size).encode()+b'\0')
+              left=size
+              while left:
+                  data=reader.read(min(left,1024*1024))
+                  assert data, 'Unexpected end of file'
+                  a.update(data);b.update(data);left-=len(data)
+              return a.hexdigest(),b.hexdigest()
+          def link_hash(data):
+              return hashlib.sha256(data).hexdigest(),hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()
+          for group in ['SourceCodes','SourceCodes2']:
+              with zipfile.ZipFile('../'+group+'.zip') as z:
+                  assert z.testzip() is None, 'Outer ZIP CRC failure'
+                  seen_outer=set()
+                  for i in z.infolist():
+                      name=norm(i.filename)
+                      assert name not in seen_outer, 'Duplicate outer ZIP path'
+                      seen_outer.add(name)
+                      if i.is_dir():
+                          stats['outer_zip_directory_entries']+=1
+                          continue
+                      p=pathlib.PurePosixPath(name)
+                      assert len(p.parts)==2 and p.parts[0]==group
+                      package=re.sub(r'\.(?:tar(?:\.(?:gz|bz2|xz))?|tgz|tbz2|txz)$','',p.name)
+                      assert package!=p.name, 'Unexpected outer archive member type'
+                      prefix=group if group=='SourceCodes' else group+'/'+package
+                      members={}
+                      local_dirs=set()
+                      pending={}
+                      counts=collections.Counter()
+                      with z.open(i) as f,tarfile.open(fileobj=f,mode='r|*') as t:
+                          for m in t:
+                              path=norm(m.name)
+                              counts['archive_members']+=1
+                              if m.isdir():
+                                  counts['directory_entries']+=1
+                                  if path in local_dirs: counts['duplicate_directory_entries']+=1
+                                  assert path not in members and path not in pending
+                                  local_dirs.add(path)
+                                  continue
+                              if path in members or path in pending or path in local_dirs:
+                                  anomalies.append({'kind':'duplicate_non_directory','package':name,'path':path})
+                                  continue
+                              if m.isfile():
+                                  with t.extractfile(m) as r: a,b=hashes(r,m.size)
+                                  mode='100755' if m.mode&0o111 else '100644'
+                                  members[path]=(mode,a,b,m.size)
+                                  counts['regular_files']+=1
+                                  counts['regular_bytes']+=m.size
+                              elif m.issym():
+                                  data=os.fsencode(m.linkname)
+                                  a,b=link_hash(data)
+                                  members[path]=('120000',a,b,len(data))
+                                  counts['symbolic_links']+=1
+                                  if m.linkname.startswith('/'): counts['absolute_symbolic_links']+=1
+                              elif m.islnk():
+                                  pending[path]=norm(m.linkname)
+                                  counts['hardlinks']+=1
+                              else:
+                                  anomalies.append({'kind':'unrepresentable_special_member','package':name,'path':path})
+                      while pending:
+                          before=len(pending)
+                          for path,link in list(pending.items()):
+                              if link in members:
+                                  assert members[link][0]!='120000'
+                                  members[path]=members[link]
+                                  del pending[path]
+                          assert len(pending)<before, 'Unresolved archive hardlink'
+                      for path,value in members.items():
+                          dest=prefix+'/'+path
+                          assert dest not in expected, 'Overlapping imported path'
+                          expected[dest]=value
+                      dirs.update(prefix+'/'+d for d in local_dirs if d!='.')
+                      counts['expected_git_entries']=len(members)
+                      packages.append({'archive':name,**dict(counts)})
+                      stats.update(counts)
+          assert len(packages)==60, 'Package count differs'
+          assert not anomalies, json.dumps(anomalies)
+          tree=subprocess.check_output(['git','ls-tree','-r','-z',target,'--','SourceCodes','SourceCodes2'])
+          actual={}
+          for record in tree.split(b'\0'):
+              if not record: continue
+              meta,path=record.split(b'\t',1)
+              mode,kind,oid=meta.decode().split()
+              assert kind=='blob', 'Unexpected Git tree entry'
+              actual[os.fsdecode(path)]=(mode,oid)
+          missing=sorted(expected.keys()-actual.keys())
+          extra=sorted(actual.keys()-expected.keys())
+          modes=[]
+          object_ids=[]
+          byte_diffs=[]
+          checked=0
+          cache={}
+          proc=subprocess.Popen(['git','cat-file','--batch'],stdin=subprocess.PIPE,stdout=subprocess.PIPE)
+          try:
+              for path in sorted(expected.keys()&actual.keys()):
+                  mode,a,b,size=expected[path]
+                  amode,oid=actual[path]
+                  if amode!=mode: modes.append(path)
+                  if oid!=b: object_ids.append(path)
+                  if oid not in cache:
+                      proc.stdin.write(oid.encode()+b'\n')
+                      proc.stdin.flush()
+                      hdr=proc.stdout.readline().split()
+                      assert len(hdr)==3 and hdr[0].decode()==oid and hdr[1]==b'blob'
+                      n=int(hdr[2])
+                      h256,h1=hashes(proc.stdout,n)
+                      assert proc.stdout.read(1)==b'\n'
+                      assert h1==oid
+                      cache[oid]=(h256,n)
+                  if cache[oid]!=(a,size): byte_diffs.append(path)
+                  checked+=1
+          finally:
+              proc.stdin.close()
+              assert proc.wait()==0
+              proc.stdout.close()
+          present_dirs=set()
+          for path in actual:
+              present_dirs.update(str(p) for p in pathlib.PurePosixPath(path).parents)
+          untracked_dirs=sorted(dirs-present_dirs)
+          report={'verified_commit':target,'original_zip_checksums':'PASS','outer_zip_crc':'PASS','package_count':len(packages),'expected_entries':len(expected),'actual_entries':len(actual),'entries_compared_by_sha256':checked,'distinct_git_blobs_read':len(cache),'missing_entries':missing,'extra_entries':extra,'sha256_or_size_mismatches':byte_diffs,'git_blob_id_mismatches':object_ids,'mode_mismatches':modes,'untracked_archive_directories':untracked_dirs,'archive_statistics':dict(stats),'packages':packages}
+          success=not any((missing,extra,byte_diffs,object_ids,modes)) and checked==len(expected)==len(actual)
+          report['file_and_link_integrity']='PASS' if success else 'FAIL'
+          report['archive_metadata_note']='Git cannot preserve directory metadata, empty directories, hardlink identity, owners, timestamps or all permission bits. The original release ZIP files preserve these exactly; nested archives within packages are compared as whole original files.'
+          print('INDEPENDENT INTEGRITY SUMMARY '+json.dumps({k:v for k,v in report.items() if k!='packages'},ensure_ascii=True),flush=True)
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as out:
+              out.write('# Independent complete source verification\n\n')
+              out.write('File and link integrity: '+report['file_and_link_integrity']+'\n\n')
+              out.write('| Metric | Count |\n|---|---:|\n')
+              for k in ['package_count','expected_entries','actual_entries','entries_compared_by_sha256','distinct_git_blobs_read']:
+                  out.write(f'| {k} | {report[k]} |\n')
+              for k in ['missing_entries','extra_entries','sha256_or_size_mismatches','git_blob_id_mismatches','mode_mismatches','untracked_archive_directories']:
+                  out.write(f'| {k} | {len(report[k])} |\n')
+              out.write('\nVerified commit: '+target+'\n\n'+report['archive_metadata_note']+'\n')
+          assert success, 'Independent source integrity comparison failed'
+          PY
