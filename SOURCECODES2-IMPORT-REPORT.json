@@ -166,7 +166,7 @@
     },
     {
       "archive": "SourceCodes2/glib-2.42.0.tar.xz",
-      "git_entries": 2554,
+      "git_entries": 2555,
       "license_notices": [
         "glib-2.42.0/COPYING",
         "glib-2.42.0/gmodule/COPYING"
@@ -430,7 +430,7 @@
     },
     {
       "archive": "SourceCodes2/wpa_supplicant-2.3.tar.gz",
-      "git_entries": 726,
+      "git_entries": 727,
       "license_notices": [
         "wpa_supplicant-2.3/wpa_supplicant/README",
         "wpa_supplicant-2.3/README"
@@ -458,6 +458,22 @@
         "zlib-1.2.8/win32/README-WIN32.txt"
       ],
       "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/portmap-6.0.tgz",
+      "git_entries": 14,
+      "license_notices": [
+        "portmap_6.0/portmap.c"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/sqlite-autoconf-3080701.tar.gz",
+      "git_entries": 33,
+      "license_notices": [
+        "sqlite-autoconf-3080701/sqlite3.c"
+      ],
+      "empty_directories_not_tracked": 0
     }
   ],
   "excluded": [
@@ -482,10 +498,6 @@
       "reason": "Private-key pattern; retained only in original release"
     },
     {
-      "path": "SourceCodes2/glib-2.42.0.tar.xz!/glib-2.42.0/gio/gtlscertificate.c",
-      "reason": "Private-key pattern; retained only in original release"
-    },
-    {
       "path": "SourceCodes2/gst-plugins-good-0.10.31.tar.xz!/gst-plugins-good-0.10.31/tests/files/test-key.pem",
       "reason": "Private-key pattern; retained only in original release"
     },
@@ -496,25 +508,19 @@
     {
       "path": "SourceCodes2/libtirpc-0.2.4.tar.bz2!/libtirpc-0.2.4/INSTALL",
       "reason": "Unsafe link target"
-    },
-    {
-      "path": "SourceCodes2/portmap-6.0.tgz",
-      "reason": "No recognized redistribution notice located in expected package paths; manual review required"
-    },
-    {
-      "path": "SourceCodes2/sqlite-autoconf-3080701.tar.gz",
-      "reason": "No recognized redistribution notice located in expected package paths; manual review required"
-    },
-    {
-      "path": "SourceCodes2/wpa_supplicant-2.3.tar.gz!/wpa_supplicant-2.3/src/tls/tlsv1_cred.c",
-      "reason": "Private-key pattern; retained only in original release"
     }
   ],
-  "verified_git_entries": 32497,
+  "verified_git_entries": 32546,
   "notes": [
     "Each package has its own directory preserving archive member paths.",
     "Nested test archives are kept byte-for-byte as original files.",
     "License notice detection is preliminary; only recognized upstream components are imported.",
     "No source contents or credentials are printed. Original release retained."
+  ],
+  "restored_after_review": [
+    "SourceCodes2/portmap-6.0.tgz",
+    "SourceCodes2/sqlite-autoconf-3080701.tar.gz",
+    "SourceCodes2/glib-2.42.0.tar.xz!/glib-2.42.0/gio/gtlscertificate.c",
+    "SourceCodes2/wpa_supplicant-2.3.tar.gz!/wpa_supplicant-2.3/src/tls/tlsv1_cred.c"
   ]
 }
