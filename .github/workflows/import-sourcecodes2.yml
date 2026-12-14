@@ -1,0 +1,200 @@
+name: Import reviewed SourceCodes2 packages
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/import-sourcecodes2.yml']
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Download pinned original and prepare repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/source2-import"
+          cd "$RUNNER_TEMP/source2-import"
+          gh release download v --repo "$GITHUB_REPOSITORY" --pattern SourceCodes2.zip
+          echo 'fb3809600952627b20741a9beec84cd736944e91c15a5f515694a4f4bad0c488  SourceCodes2.zip' | sha256sum -c -
+          gh auth setup-git
+          git clone --single-branch --branch main "https://github.com/$GITHUB_REPOSITORY.git" repo
+          cd repo
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git config core.autocrlf false
+          git config core.hooksPath /dev/null
+      - name: Extract reviewed packages and verify Git index
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/source2-import/repo"
+          python3 - <<'PY'
+          import pathlib, posixpath, tarfile, zipfile, hashlib, os, re, subprocess, shutil, tempfile, json
+          base=pathlib.Path('SourceCodes2')
+          assert not base.exists(), 'Destination already exists; no overwrite'
+          known=set('''alsa-lib-1.0.28 autoconf-2.69 automake-1.14.1 bison-3.0.2 bluez-4.101 busybox-1.22.1 dbus-1.8.10 dbus-glib-0.102 e2fsprogs-1.42.12 ethtool-3.16 eudev-1.9 expat-2.1.0 fakeroot_1.18.4.orig flac-1.3.0 flex-2.5.37 fuse-2.9.3 genext2fs-1.4.1 gettext-0.19.3 glib-2.42.0 gperf-3.0.4 gst-plugins-bad-0.10.23 gst-plugins-base-0.10.36 gst-plugins-good-0.10.31 gst-plugins-ugly-0.10.19 gstreamer-0.10.36 iproute2-3.17.0 kmod-18 libffi-3.1 libjpeg-turbo-1.3.1 libmtp-1.1.10 libnl-3.2.25 libogg-1.3.2 libtirpc-0.2.4 libtool-2.4.2 libupnp-1.6.19 libusb-1.0.19 libvorbis-1.3.4 logrotate-3.8.7 lz4-r123 lzo-2.08 lzop-1.03 m4-1.4.17 mtd-utils-1.5.1 pkgconf-0.8.9 popt-1.16 portmap-6.0 rpcbind-0.2.1 sqlite-autoconf-3080701 squashfs4.3 sysklogd-1.5.1 util-linux-2.25.2 wpa_supplicant-2.3 xz-5.0.5 zlib-1.2.8'''.split())
+          held={
+            'gcc-linaro-arm-linux-gnueabihf-4.8-2014.04_linux':'Prebuilt cross-toolchain; component licensing and binary redistribution review pending',
+            'gst-wfdlpcm-0.10.1':'Specific package provenance and redistribution license review pending'
+          }
+          token=re.compile(rb'gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[A-Z0-9]{16}')
+          pem=re.compile(rb'-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----')
+          suspicious_name=re.compile(r'(?i)^(?:id_rsa|id_ed25519|\.env|.*\.(?:p12|pfx|jks|keystore|key))$')
+          license_name=re.compile(r'(?i)^(?:copying|license|licence|copyright|readme|legal|notice)(?:[.\-_].*)?$')
+          license_text=re.compile(rb'gnu (?:lesser |library )?general public license|academic free license|permission is hereby granted|redistribution and use in source and binary forms|permission to use, copy, modify|permission is granted to anyone|public domain|mozilla public license|apache license|permission to use, copy, and distribute|permission to use, copy, modify, and distribute|this software is provided.{0,50}as.is',re.I|re.S)
+          code_header_refs={
+              'glib-2.42.0/gio/gtlscertificate.c',
+              'wpa_supplicant-2.3/src/tls/tlsv1_cred.c'
+          }
+          expected={}
+          exclusions=[]
+          reports=[]
+          total=0
+          def record(path, reason):
+              exclusions.append({'path':path,'reason':reason})
+          def safe_path(name):
+              p=pathlib.PurePosixPath(name)
+              assert not p.is_absolute() and '..' not in p.parts and not any(x.lower()=='.git' for x in p.parts) and '\\' not in name and not any(ord(x)<32 for x in name) and not re.match(r'^[A-Za-z]:',name)
+              return p
+          def blob(data):
+              return hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()
+          with zipfile.ZipFile('../SourceCodes2.zip') as z:
+              assert z.testzip() is None
+              for i in z.infolist():
+                  if i.is_dir(): continue
+                  p=safe_path(i.filename)
+                  assert len(p.parts)==2 and p.parts[0]=='SourceCodes2'
+                  package=re.sub(r'\.(?:tar\.(?:gz|bz2|xz)|tgz)$','',p.name)
+                  if package not in known:
+                      record(i.filename,held.get(package,'Package not in reviewed upstream component inventory'))
+                      continue
+                  tmp=pathlib.Path(tempfile.mkdtemp(dir=os.environ['RUNNER_TEMP']))
+                  entries={}
+                  dirs=set()
+                  deferred=[]
+                  seen={}
+                  markers=[]
+                  package_exclusions=[]
+                  def omit(name,reason):
+                      package_exclusions.append({'path':i.filename+'!/'+name,'reason':reason})
+                  try:
+                      with z.open(i) as f,tarfile.open(fileobj=f,mode='r|*') as t:
+                          for m in t:
+                              q=safe_path(m.name)
+                              if not q.parts:
+                                  assert m.isdir()
+                                  continue
+                              path=str(q)
+                              if path in seen:
+                                  if m.isdir() and seen[path]=='dir': continue
+                                  raise ValueError('Duplicate non-directory entry: '+path)
+                              seen[path]='dir' if m.isdir() else 'other'
+                              dest=tmp.joinpath(*q.parts)
+                              if m.isdir():
+                                  dest.mkdir(parents=True,exist_ok=True)
+                                  dirs.add(path)
+                                  continue
+                              if m.issym() or m.islnk():
+                                  deferred.append((path,m.linkname,m.issym()))
+                                  continue
+                              if not m.isfile():
+                                  omit(path,'Unsupported special entry')
+                                  continue
+                              if m.size>100*1024**2:
+                                  omit(path,'Exceeds GitHub regular-file limit')
+                                  continue
+                              total+=m.size
+                              assert total<=3*1024**3
+                              data=t.extractfile(m).read()
+                              assert len(data)==m.size
+                              if suspicious_name.match(q.name) or token.search(data):
+                                  omit(path,'Credential candidate; retained only in original release')
+                                  continue
+                              if pem.search(data):
+                                  # Known parser source files may contain PEM header literals, not key material.
+                                  header_only=(path in code_header_refs and not re.search(rb'[A-Za-z0-9+/]{48,}={0,2}',data) and not re.search(rb'-----END (?:[A-Z0-9 ]+ )?PRIVATE KEY-----',data))
+                                  if not header_only:
+                                      omit(path,'Private-key pattern; retained only in original release')
+                                      continue
+                              if len(q.parts)<=3 and license_name.match(q.name) and license_text.search(data):
+                                  markers.append(path)
+                              dest.parent.mkdir(parents=True,exist_ok=True)
+                              with dest.open('xb') as out: out.write(data)
+                              mode='100755' if m.mode&0o111 else '100644'
+                              os.chmod(dest,0o755 if mode=='100755' else 0o644)
+                              entries[path]=(mode,blob(data))
+                      if not markers:
+                          record(i.filename,'No recognized redistribution notice located in expected package paths; manual review required')
+                          continue
+                      pending=[]
+                      for path,target,sym in deferred:
+                          q=pathlib.PurePosixPath(path)
+                          if any(str(q.parent)==other or other in [str(x) for x in q.parents] for other,_,_ in deferred):
+                              omit(path,'Link below another archived link; manual review required')
+                              continue
+                          if posixpath.isabs(target) or '\\' in target or any(ord(x)<32 for x in target):
+                              omit(path,'Unsafe link target')
+                              continue
+                          normalized=posixpath.normpath(posixpath.join(posixpath.dirname(path),target) if sym else target)
+                          if normalized=='..' or normalized.startswith('../') or normalized.startswith('/') or '.git' in normalized.lower().split('/'):
+                              omit(path,'Link target outside package')
+                              continue
+                          if sym:
+                              pending.append((path,target,normalized))
+                          else:
+                              if normalized not in entries:
+                                  omit(path,'Hardlink target absent or excluded')
+                                  continue
+                              dest=tmp/path
+                              dest.parent.mkdir(parents=True,exist_ok=True)
+                              if dest.exists(): raise ValueError('Hardlink path conflict')
+                              data=(tmp/normalized).read_bytes()
+                              dest.write_bytes(data)
+                              mode=entries[normalized][0]
+                              os.chmod(dest,0o755 if mode=='100755' else 0o644)
+                              entries[path]=(mode,blob(data))
+                      # Do not create symlinks until regular files and directories are complete.
+                      for path,target,normalized in pending:
+                          dest=tmp/path
+                          if dest.exists() or dest.is_symlink():
+                              omit(path,'Link conflicts with extracted path')
+                              continue
+                          dest.parent.mkdir(parents=True,exist_ok=True)
+                          os.symlink(target,dest)
+                          entries[path]=('120000',blob(os.fsencode(target)))
+                      dest=base/package
+                      base.mkdir(exist_ok=True)
+                      assert not dest.exists()
+                      shutil.move(str(tmp),str(dest))
+                      expected.update({str(dest/path):v for path,v in entries.items()})
+                      exclusions.extend(package_exclusions)
+                      empty=[d for d in dirs if (dest/d).is_dir() and not (dest/d).is_symlink() and not any((dest/d).iterdir())]
+                      reports.append({'archive':i.filename,'git_entries':len(entries),'license_notices':markers,'empty_directories_not_tracked':len(empty)})
+                  finally:
+                      if tmp.exists(): shutil.rmtree(tmp)
+          assert reports and expected
+          subprocess.run(['git','add','-f','--',str(base)],check=True)
+          raw=subprocess.check_output(['git','ls-files','--stage','-z','--',str(base)])
+          actual={}
+          for item in raw.split(b'\0'):
+              if not item: continue
+              meta,path=item.split(b'\t',1)
+              mode,sha,stage=meta.decode().split()
+              assert stage=='0'
+              actual[os.fsdecode(path)]=(mode,sha)
+          assert actual==expected, 'Git index differs from original bytes or executable modes'
+          report={'original_release':'v','archive_sha256':'fb3809600952627b20741a9beec84cd736944e91c15a5f515694a4f4bad0c488','imported_packages':reports,'excluded':exclusions,'verified_git_entries':len(actual),'notes':['Each package has its own directory preserving archive member paths.','Nested test archives are kept byte-for-byte as original files.','License notice detection is preliminary; only recognized upstream components are imported.','No source contents or credentials are printed. Original release retained.']}
+          pathlib.Path('SOURCECODES2-IMPORT-REPORT.json').write_text(json.dumps(report,indent=2,ensure_ascii=True)+'\n')
+          print('IMPORT SUMMARY '+json.dumps({'packages':len(reports),'entries':len(actual),'exclusions':exclusions},ensure_ascii=True))
+          PY
+          git add SOURCECODES2-IMPORT-REPORT.json
+          git commit -m "Import reviewed SourceCodes2 components without modifying source bytes"
+          git push origin HEAD:main
+          git fetch origin main
+          test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+          git ls-tree -r HEAD SourceCodes2 | wc -l
