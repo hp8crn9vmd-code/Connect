@@ -1,0 +1,139 @@
+name: Restore remaining original archive entries
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/restore-remaining-original.yml']
+permissions:
+  contents: write
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Verify original and stage remaining entries without executing them
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          gh release download v --repo "$GITHUB_REPOSITORY" --pattern SourceCodes2.zip
+          echo 'fb3809600952627b20741a9beec84cd736944e91c15a5f515694a4f4bad0c488  SourceCodes2.zip' | sha256sum -c -
+          gh auth setup-git
+          git clone --single-branch --branch main "https://github.com/$GITHUB_REPOSITORY.git" repo
+          cd repo
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git config core.hooksPath /dev/null
+          python3 - <<'PY'
+          import os, pathlib, zipfile, tarfile, re, hashlib, subprocess, json
+          report_path=pathlib.Path('SOURCECODES2-IMPORT-REPORT.json')
+          report=json.loads(report_path.read_text())
+          gcc='gcc-linaro-arm-linux-gnueabihf-4.8-2014.04_linux'
+          gst='gst-wfdlpcm-0.10.1'
+          configs=[(gcc+'.tar.xz',gcc,None),(gst+'.tar.gz',gst,None),('libtirpc-0.2.4.tar.bz2','libtirpc-0.2.4','libtirpc-0.2.4/INSTALL')]
+          sensitive=re.compile(rb'-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[A-Z0-9]{16}')
+          expected={}
+          restored=[]
+          package_reports=[]
+          total=0
+          def valid_path(name):
+              p=pathlib.PurePosixPath(name)
+              assert p.parts and not p.is_absolute() and '..' not in p.parts and not any(x.lower()=='.git' for x in p.parts) and '\\' not in name and not any(ord(x)<32 for x in name)
+              return str(p)
+          def blob(data):
+              return hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()
+          with zipfile.ZipFile('../SourceCodes2.zip') as z:
+              assert z.testzip() is None
+              for archive,package,only in configs:
+                  regular={}
+                  links={}
+                  dirs=set()
+                  seen=set()
+                  markers=[]
+                  with z.open('SourceCodes2/'+archive) as f,tarfile.open(fileobj=f,mode='r|*') as t:
+                      for m in t:
+                          if only and m.name!=only: continue
+                          p=valid_path(m.name)
+                          if p in seen:
+                              assert m.isdir() and p in dirs
+                              continue
+                          seen.add(p)
+                          if m.isdir(): dirs.add(p); continue
+                          if m.issym() or m.islnk():
+                              links[p]=(m.issym(),m.linkname)
+                              continue
+                          assert m.isfile() and m.size<=100*1024**2
+                          total+=m.size
+                          assert total<=2*1024**3
+                          data=t.extractfile(m).read()
+                          assert len(data)==m.size
+                          assert not sensitive.search(data), 'Credential marker requires review'
+                          if package==gst and p.endswith(('/src/gstwfdlpcmdec.c','/src/gstwfdlpcmdec.h')) and re.search(rb'GNU (?:Lesser|Library) General Public License',data,re.I): markers.append(p)
+                          if package==gcc and p.endswith('/Copying.html') and b'gnu general public license' in data.lower(): markers.append(p)
+                          mode='100755' if m.mode&0o111 else '100644'
+                          sha=blob(data)
+                          assert subprocess.check_output(['git','hash-object','-w','--no-filters','--stdin'],input=data).decode().strip()==sha
+                          regular[p]=(mode,sha)
+                  if not only: assert markers, 'Expected license notices missing'
+                  entries=dict(regular)
+                  pending=dict(links)
+                  # Stage symlink text directly: never create or follow archived links on the runner.
+                  for p,(sym,target) in list(pending.items()):
+                      if not sym: continue
+                      data=os.fsencode(target)
+                      assert data and b'\0' not in data
+                      sha=blob(data)
+                      assert subprocess.check_output(['git','hash-object','-w','--no-filters','--stdin'],input=data).decode().strip()==sha
+                      entries[p]=('120000',sha)
+                      del pending[p]
+                  while pending:
+                      before=len(pending)
+                      for p,(_,target) in list(pending.items()):
+                          q=valid_path(target)
+                          if q not in entries: continue
+                          assert entries[q][0]!='120000'
+                          entries[p]=entries[q]
+                          del pending[p]
+                      assert len(pending)<before, 'Unresolved hardlinks'
+                  assert entries
+                  assert not (expected.keys() & {f'SourceCodes2/{package}/{p}' for p in entries})
+                  expected.update({f'SourceCodes2/{package}/{p}':v for p,v in entries.items()})
+                  if only:
+                      assert len(entries)==1 and entries[only][0]=='120000'
+                      restored.append('SourceCodes2/'+archive+'!/'+only)
+                      for p in report['imported_packages']:
+                          if p['archive']=='SourceCodes2/'+archive: p['git_entries']+=1
+                  else:
+                      restored.append('SourceCodes2/'+archive)
+                      empty=sum(not any(p.startswith(d.rstrip('/')+'/') for p in entries) for d in dirs)
+                      package_reports.append({'archive':'SourceCodes2/'+archive,'git_entries':len(entries),'license_notices':markers,'empty_directories_not_tracked':empty})
+          assert len(expected)==5869, f'Unexpected restored entry count: {len(expected)}'
+          def index():
+              actual={}
+              for row in subprocess.check_output(['git','ls-files','--stage','-z','--','SourceCodes2']).split(b'\0'):
+                  if not row: continue
+                  meta,path=row.split(b'\t',1)
+                  mode,sha,stage=meta.decode().split()
+                  assert stage=='0'
+                  actual[os.fsdecode(path)]=(mode,sha)
+              return actual
+          before=index()
+          assert not (before.keys() & expected.keys())
+          subprocess.run(['git','update-index','-z','--index-info'],input=b''.join(f'{mode} {sha}\t'.encode()+os.fsencode(p)+b'\0' for p,(mode,sha) in expected.items()),check=True)
+          actual=index()
+          assert actual==dict(before,**expected)
+          report['excluded']=[e for e in report['excluded'] if e['path'] not in restored]
+          assert not report['excluded']
+          report['imported_packages'].extend(package_reports)
+          report['restored_after_review'].extend(restored)
+          report['verified_git_entries']=len(actual)
+          report['notes'].extend(['Original absolute INSTALL symlink preserved as Git link text, never followed by import; downstream tools must not follow untrusted links.','Git does not preserve empty directories, hardlink identity, or archive ownership/timestamps. Original releases preserve all archive metadata.','Linaro toolchain is a prebuilt binary distribution; upstream source and license obligations remain applicable. License notices are evidence, not a complete legal review.'])
+          report_path.write_text(json.dumps(report,indent=2,ensure_ascii=True)+'\n')
+          print('FINAL RESTORE '+json.dumps({'restored_entries':len(expected),'verified_entries':len(actual),'remaining_exclusions':len(report['excluded'])}))
+          PY
+          git add SOURCECODES2-IMPORT-REPORT.json
+          git commit -m "Restore remaining original toolchain, WFD audio package and archived link"
+          git push origin HEAD:main
+          git fetch origin main
+          test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
