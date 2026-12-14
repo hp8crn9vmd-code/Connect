@@ -286,7 +286,7 @@
     },
     {
       "archive": "SourceCodes2/libtirpc-0.2.4.tar.bz2",
-      "git_entries": 163,
+      "git_entries": 164,
       "license_notices": [
         "libtirpc-0.2.4/COPYING"
       ],
@@ -474,28 +474,37 @@
         "sqlite-autoconf-3080701/sqlite3.c"
       ],
       "empty_directories_not_tracked": 0
-    }
-  ],
-  "excluded": [
-    {
-      "path": "SourceCodes2/gcc-linaro-arm-linux-gnueabihf-4.8-2014.04_linux.tar.xz",
-      "reason": "Prebuilt cross-toolchain; component licensing and binary redistribution review pending"
     },
     {
-      "path": "SourceCodes2/gst-wfdlpcm-0.10.1.tar.gz",
-      "reason": "Specific package provenance and redistribution license review pending"
+      "archive": "SourceCodes2/gcc-linaro-arm-linux-gnueabihf-4.8-2014.04_linux.tar.xz",
+      "git_entries": 5839,
+      "license_notices": [
+        "gcc-linaro-arm-linux-gnueabihf-4.8-2014.04_linux/share/doc/gcc-linaro-arm-linux-gnueabihf/html/gdb/Copying.html",
+        "gcc-linaro-arm-linux-gnueabihf-4.8-2014.04_linux/share/doc/gcc-linaro-arm-linux-gnueabihf/html/gfortran/Copying.html",
+        "gcc-linaro-arm-linux-gnueabihf-4.8-2014.04_linux/share/doc/gcc-linaro-arm-linux-gnueabihf/html/gcc/Copying.html"
+      ],
+      "empty_directories_not_tracked": 0
     },
     {
-      "path": "SourceCodes2/libtirpc-0.2.4.tar.bz2!/libtirpc-0.2.4/INSTALL",
-      "reason": "Unsafe link target"
+      "archive": "SourceCodes2/gst-wfdlpcm-0.10.1.tar.gz",
+      "git_entries": 29,
+      "license_notices": [
+        "gst-wfdlpcm-0.10.1/src/gstwfdlpcmdec.c",
+        "gst-wfdlpcm-0.10.1/src/gstwfdlpcmdec.h"
+      ],
+      "empty_directories_not_tracked": 0
     }
   ],
-  "verified_git_entries": 32551,
+  "excluded": [],
+  "verified_git_entries": 38420,
   "notes": [
     "Each package has its own directory preserving archive member paths.",
     "Nested test archives are kept byte-for-byte as original files.",
     "License notice detection is preliminary; only recognized upstream components are imported.",
-    "No source contents or credentials are printed. Original release retained."
+    "No source contents or credentials are printed. Original release retained.",
+    "Original absolute INSTALL symlink preserved as Git link text, never followed by import; downstream tools must not follow untrusted links.",
+    "Git does not preserve empty directories, hardlink identity, or archive ownership/timestamps. Original releases preserve all archive metadata.",
+    "Linaro toolchain is a prebuilt binary distribution; upstream source and license obligations remain applicable. License notices are evidence, not a complete legal review."
   ],
   "restored_after_review": [
     "SourceCodes2/portmap-6.0.tgz",
@@ -506,7 +515,10 @@
     "SourceCodes2/glib-2.42.0.tar.xz!/glib-2.42.0/gio/tests/cert-tests/key.pem",
     "SourceCodes2/glib-2.42.0.tar.xz!/glib-2.42.0/gio/tests/cert-tests/key8.pem",
     "SourceCodes2/glib-2.42.0.tar.xz!/glib-2.42.0/gio/tests/cert-tests/cert-key.pem",
-    "SourceCodes2/gst-plugins-good-0.10.31.tar.xz!/gst-plugins-good-0.10.31/tests/files/test-key.pem"
+    "SourceCodes2/gst-plugins-good-0.10.31.tar.xz!/gst-plugins-good-0.10.31/tests/files/test-key.pem",
+    "SourceCodes2/gcc-linaro-arm-linux-gnueabihf-4.8-2014.04_linux.tar.xz",
+    "SourceCodes2/gst-wfdlpcm-0.10.1.tar.gz",
+    "SourceCodes2/libtirpc-0.2.4.tar.bz2!/libtirpc-0.2.4/INSTALL"
   ],
   "public_test_fixture_comparison": [
     {
