@@ -166,7 +166,7 @@
     },
     {
       "archive": "SourceCodes2/glib-2.42.0.tar.xz",
-      "git_entries": 2555,
+      "git_entries": 2559,
       "license_notices": [
         "glib-2.42.0/COPYING",
         "glib-2.42.0/gmodule/COPYING"
@@ -201,7 +201,7 @@
     },
     {
       "archive": "SourceCodes2/gst-plugins-good-0.10.31.tar.xz",
-      "git_entries": 1823,
+      "git_entries": 1824,
       "license_notices": [
         "gst-plugins-good-0.10.31/COPYING"
       ],
@@ -482,26 +482,6 @@
       "reason": "Prebuilt cross-toolchain; component licensing and binary redistribution review pending"
     },
     {
-      "path": "SourceCodes2/glib-2.42.0.tar.xz!/glib-2.42.0/gio/tests/cert-tests/key-cert.pem",
-      "reason": "Private-key pattern; retained only in original release"
-    },
-    {
-      "path": "SourceCodes2/glib-2.42.0.tar.xz!/glib-2.42.0/gio/tests/cert-tests/key.pem",
-      "reason": "Private-key pattern; retained only in original release"
-    },
-    {
-      "path": "SourceCodes2/glib-2.42.0.tar.xz!/glib-2.42.0/gio/tests/cert-tests/key8.pem",
-      "reason": "Private-key pattern; retained only in original release"
-    },
-    {
-      "path": "SourceCodes2/glib-2.42.0.tar.xz!/glib-2.42.0/gio/tests/cert-tests/cert-key.pem",
-      "reason": "Private-key pattern; retained only in original release"
-    },
-    {
-      "path": "SourceCodes2/gst-plugins-good-0.10.31.tar.xz!/gst-plugins-good-0.10.31/tests/files/test-key.pem",
-      "reason": "Private-key pattern; retained only in original release"
-    },
-    {
       "path": "SourceCodes2/gst-wfdlpcm-0.10.1.tar.gz",
       "reason": "Specific package provenance and redistribution license review pending"
     },
@@ -510,7 +490,7 @@
       "reason": "Unsafe link target"
     }
   ],
-  "verified_git_entries": 32546,
+  "verified_git_entries": 32551,
   "notes": [
     "Each package has its own directory preserving archive member paths.",
     "Nested test archives are kept byte-for-byte as original files.",
@@ -521,6 +501,38 @@
     "SourceCodes2/portmap-6.0.tgz",
     "SourceCodes2/sqlite-autoconf-3080701.tar.gz",
     "SourceCodes2/glib-2.42.0.tar.xz!/glib-2.42.0/gio/gtlscertificate.c",
-    "SourceCodes2/wpa_supplicant-2.3.tar.gz!/wpa_supplicant-2.3/src/tls/tlsv1_cred.c"
+    "SourceCodes2/wpa_supplicant-2.3.tar.gz!/wpa_supplicant-2.3/src/tls/tlsv1_cred.c",
+    "SourceCodes2/glib-2.42.0.tar.xz!/glib-2.42.0/gio/tests/cert-tests/key-cert.pem",
+    "SourceCodes2/glib-2.42.0.tar.xz!/glib-2.42.0/gio/tests/cert-tests/key.pem",
+    "SourceCodes2/glib-2.42.0.tar.xz!/glib-2.42.0/gio/tests/cert-tests/key8.pem",
+    "SourceCodes2/glib-2.42.0.tar.xz!/glib-2.42.0/gio/tests/cert-tests/cert-key.pem",
+    "SourceCodes2/gst-plugins-good-0.10.31.tar.xz!/gst-plugins-good-0.10.31/tests/files/test-key.pem"
+  ],
+  "public_test_fixture_comparison": [
+    {
+      "package": "glib-2.42.0",
+      "path": "glib-2.42.0/gio/tests/cert-tests/key-cert.pem",
+      "matches_public_upstream_test_fixture": true
+    },
+    {
+      "package": "glib-2.42.0",
+      "path": "glib-2.42.0/gio/tests/cert-tests/key.pem",
+      "matches_public_upstream_test_fixture": true
+    },
+    {
+      "package": "glib-2.42.0",
+      "path": "glib-2.42.0/gio/tests/cert-tests/key8.pem",
+      "matches_public_upstream_test_fixture": true
+    },
+    {
+      "package": "glib-2.42.0",
+      "path": "glib-2.42.0/gio/tests/cert-tests/cert-key.pem",
+      "matches_public_upstream_test_fixture": true
+    },
+    {
+      "package": "gst-plugins-good-0.10.31",
+      "path": "gst-plugins-good-0.10.31/tests/files/test-key.pem",
+      "matches_public_upstream_test_fixture": true
+    }
   ]
 }
