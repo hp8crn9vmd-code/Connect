@@ -1,0 +1,520 @@
+{
+  "original_release": "v",
+  "archive_sha256": "fb3809600952627b20741a9beec84cd736944e91c15a5f515694a4f4bad0c488",
+  "imported_packages": [
+    {
+      "archive": "SourceCodes2/alsa-lib-1.0.28.tar.bz2",
+      "git_entries": 405,
+      "license_notices": [
+        "alsa-lib-1.0.28/COPYING",
+        "alsa-lib-1.0.28/aserver/COPYING"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/autoconf-2.69.tar.xz",
+      "git_entries": 174,
+      "license_notices": [
+        "autoconf-2.69/COPYING"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/automake-1.14.1.tar.xz",
+      "git_entries": 1595,
+      "license_notices": [
+        "automake-1.14.1/README",
+        "automake-1.14.1/COPYING",
+        "automake-1.14.1/t/license.sh",
+        "automake-1.14.1/lib/COPYING"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/bison-3.0.2.tar.xz",
+      "git_entries": 819,
+      "license_notices": [
+        "bison-3.0.2/COPYING",
+        "bison-3.0.2/README",
+        "bison-3.0.2/README-alpha",
+        "bison-3.0.2/djgpp/README.in",
+        "bison-3.0.2/data/README"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/bluez-4.101.tar.xz",
+      "git_entries": 456,
+      "license_notices": [
+        "bluez-4.101/COPYING",
+        "bluez-4.101/COPYING.LIB"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/busybox-1.22.1.tar.bz2",
+      "git_entries": 1774,
+      "license_notices": [
+        "busybox-1.22.1/LICENSE",
+        "busybox-1.22.1/testsuite/README"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/dbus-1.8.10.tar.gz",
+      "git_entries": 455,
+      "license_notices": [
+        "dbus-1.8.10/COPYING"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/dbus-glib-0.102.tar.gz",
+      "git_entries": 205,
+      "license_notices": [
+        "dbus-glib-0.102/COPYING"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/e2fsprogs-1.42.12.tar.gz",
+      "git_entries": 1337,
+      "license_notices": [
+        "e2fsprogs-1.42.12/ext2ed/COPYRIGHT",
+        "e2fsprogs-1.42.12/COPYING",
+        "e2fsprogs-1.42.12/debian/copyright"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/ethtool-3.16.tar.xz",
+      "git_entries": 55,
+      "license_notices": [
+        "ethtool-3.16/COPYING"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/eudev-1.9.tar.gz",
+      "git_entries": 289,
+      "license_notices": [
+        "eudev-1.9/COPYING"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/expat-2.1.0.tar.gz",
+      "git_entries": 141,
+      "license_notices": [
+        "expat-2.1.0/COPYING"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/fakeroot_1.18.4.orig.tar.bz2",
+      "git_entries": 103,
+      "license_notices": [
+        "fakeroot-1.18.4/COPYING"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/flac-1.3.0.tar.xz",
+      "git_entries": 706,
+      "license_notices": [
+        "flac-1.3.0/COPYING.Xiph",
+        "flac-1.3.0/COPYING.LGPL",
+        "flac-1.3.0/COPYING.FDL",
+        "flac-1.3.0/COPYING.GPL",
+        "flac-1.3.0/README"
+      ],
+      "empty_directories_not_tracked": 1
+    },
+    {
+      "archive": "SourceCodes2/flex-2.5.37.tar.gz",
+      "git_entries": 404,
+      "license_notices": [
+        "flex-2.5.37/README",
+        "flex-2.5.37/COPYING"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/fuse-2.9.3.tar.gz",
+      "git_entries": 96,
+      "license_notices": [
+        "fuse-2.9.3/COPYING.LIB",
+        "fuse-2.9.3/COPYING"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/genext2fs-1.4.1.tar.gz",
+      "git_entries": 24,
+      "license_notices": [
+        "genext2fs-1.4.1/COPYING"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/gettext-0.19.3.tar.xz",
+      "git_entries": 4841,
+      "license_notices": [
+        "gettext-0.19.3/COPYING"
+      ],
+      "empty_directories_not_tracked": 1
+    },
+    {
+      "archive": "SourceCodes2/glib-2.42.0.tar.xz",
+      "git_entries": 2554,
+      "license_notices": [
+        "glib-2.42.0/COPYING",
+        "glib-2.42.0/gmodule/COPYING"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/gperf-3.0.4.tar.gz",
+      "git_entries": 144,
+      "license_notices": [
+        "gperf-3.0.4/COPYING"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/gst-plugins-bad-0.10.23.tar.xz",
+      "git_entries": 2262,
+      "license_notices": [
+        "gst-plugins-bad-0.10.23/COPYING",
+        "gst-plugins-bad-0.10.23/COPYING.LIB"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/gst-plugins-base-0.10.36.tar.xz",
+      "git_entries": 1320,
+      "license_notices": [
+        "gst-plugins-base-0.10.36/COPYING",
+        "gst-plugins-base-0.10.36/COPYING.LIB"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/gst-plugins-good-0.10.31.tar.xz",
+      "git_entries": 1823,
+      "license_notices": [
+        "gst-plugins-good-0.10.31/COPYING"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/gst-plugins-ugly-0.10.19.tar.xz",
+      "git_entries": 490,
+      "license_notices": [
+        "gst-plugins-ugly-0.10.19/COPYING"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/gstreamer-0.10.36.tar.xz",
+      "git_entries": 1086,
+      "license_notices": [
+        "gstreamer-0.10.36/COPYING"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/iproute2-3.17.0.tar.xz",
+      "git_entries": 379,
+      "license_notices": [
+        "iproute2-3.17.0/COPYING"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/kmod-18.tar.xz",
+      "git_entries": 408,
+      "license_notices": [
+        "kmod-18/COPYING",
+        "kmod-18/testsuite/COPYING",
+        "kmod-18/libkmod/COPYING"
+      ],
+      "empty_directories_not_tracked": 3
+    },
+    {
+      "archive": "SourceCodes2/libffi-3.1.tar.gz",
+      "git_entries": 316,
+      "license_notices": [
+        "libffi-3.1/LICENSE"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/libjpeg-turbo-1.3.1.tar.gz",
+      "git_entries": 398,
+      "license_notices": [
+        "libjpeg-turbo-1.3.1/README",
+        "libjpeg-turbo-1.3.1/README-turbo.txt",
+        "libjpeg-turbo-1.3.1/release/License.rtf"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/libmtp-1.1.10.tar.gz",
+      "git_entries": 101,
+      "license_notices": [
+        "libmtp-1.1.10/COPYING"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/libnl-3.2.25.tar.gz",
+      "git_entries": 426,
+      "license_notices": [
+        "libnl-3.2.25/COPYING"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/libogg-1.3.2.tar.xz",
+      "git_entries": 146,
+      "license_notices": [
+        "libogg-1.3.2/README",
+        "libogg-1.3.2/COPYING"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/libtirpc-0.2.4.tar.bz2",
+      "git_entries": 163,
+      "license_notices": [
+        "libtirpc-0.2.4/COPYING"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/libtool-2.4.2.tar.xz",
+      "git_entries": 415,
+      "license_notices": [
+        "libtool-2.4.2/COPYING",
+        "libtool-2.4.2/libltdl/COPYING.LIB"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/libupnp-1.6.19.tar.bz2",
+      "git_entries": 488,
+      "license_notices": [
+        "libupnp-1.6.19/upnp/LICENSE",
+        "libupnp-1.6.19/LICENSE"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/libusb-1.0.19.tar.bz2",
+      "git_entries": 174,
+      "license_notices": [
+        "libusb-1.0.19/COPYING"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/libvorbis-1.3.4.tar.xz",
+      "git_entries": 425,
+      "license_notices": [
+        "libvorbis-1.3.4/COPYING",
+        "libvorbis-1.3.4/README"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/logrotate-3.8.7.tar.gz",
+      "git_entries": 75,
+      "license_notices": [
+        "logrotate-3.8.7/COPYING"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/lz4-r123.tar.gz",
+      "git_entries": 44,
+      "license_notices": [
+        "lz4-r123/LICENSE",
+        "lz4-r123/programs/COPYING"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/lzo-2.08.tar.gz",
+      "git_entries": 303,
+      "license_notices": [
+        "lzo-2.08/COPYING",
+        "lzo-2.08/minilzo/README.LZO"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/lzop-1.03.tar.gz",
+      "git_entries": 127,
+      "license_notices": [
+        "lzop-1.03/COPYING"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/m4-1.4.17.tar.xz",
+      "git_entries": 1123,
+      "license_notices": [
+        "m4-1.4.17/COPYING"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/mtd-utils-1.5.1.tar.bz2",
+      "git_entries": 184,
+      "license_notices": [
+        "mtd-utils-1.5.1/COPYING",
+        "mtd-utils-1.5.1/mkfs.ubifs/COPYING",
+        "mtd-utils-1.5.1/ubi-utils/LICENSE.libiniparser"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/pkgconf-0.8.9.tar.bz2",
+      "git_entries": 47,
+      "license_notices": [
+        "pkgconf-0.8.9/COPYING"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/popt-1.16.tar.gz",
+      "git_entries": 135,
+      "license_notices": [
+        "popt-1.16/COPYING"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/rpcbind-0.2.1.tar.bz2",
+      "git_entries": 31,
+      "license_notices": [
+        "rpcbind-0.2.1/COPYING"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/squashfs4.3.tar.gz",
+      "git_entries": 70,
+      "license_notices": [
+        "squashfs4.3/COPYING"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/sysklogd-1.5.1.tar.gz",
+      "git_entries": 29,
+      "license_notices": [
+        "sysklogd-1.5.1/COPYING"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/util-linux-2.25.2.tar.xz",
+      "git_entries": 1538,
+      "license_notices": [
+        "util-linux-2.25.2/COPYING",
+        "util-linux-2.25.2/README.licensing"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/wpa_supplicant-2.3.tar.gz",
+      "git_entries": 726,
+      "license_notices": [
+        "wpa_supplicant-2.3/wpa_supplicant/README",
+        "wpa_supplicant-2.3/README"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/xz-5.0.5.tar.bz2",
+      "git_entries": 433,
+      "license_notices": [
+        "xz-5.0.5/COPYING.LGPLv2.1",
+        "xz-5.0.5/COPYING.GPLv3",
+        "xz-5.0.5/windows/README-Windows.txt",
+        "xz-5.0.5/README",
+        "xz-5.0.5/COPYING.GPLv2",
+        "xz-5.0.5/COPYING"
+      ],
+      "empty_directories_not_tracked": 0
+    },
+    {
+      "archive": "SourceCodes2/zlib-1.2.8.tar.xz",
+      "git_entries": 235,
+      "license_notices": [
+        "zlib-1.2.8/README",
+        "zlib-1.2.8/win32/README-WIN32.txt"
+      ],
+      "empty_directories_not_tracked": 0
+    }
+  ],
+  "excluded": [
+    {
+      "path": "SourceCodes2/gcc-linaro-arm-linux-gnueabihf-4.8-2014.04_linux.tar.xz",
+      "reason": "Prebuilt cross-toolchain; component licensing and binary redistribution review pending"
+    },
+    {
+      "path": "SourceCodes2/glib-2.42.0.tar.xz!/glib-2.42.0/gio/tests/cert-tests/key-cert.pem",
+      "reason": "Private-key pattern; retained only in original release"
+    },
+    {
+      "path": "SourceCodes2/glib-2.42.0.tar.xz!/glib-2.42.0/gio/tests/cert-tests/key.pem",
+      "reason": "Private-key pattern; retained only in original release"
+    },
+    {
+      "path": "SourceCodes2/glib-2.42.0.tar.xz!/glib-2.42.0/gio/tests/cert-tests/key8.pem",
+      "reason": "Private-key pattern; retained only in original release"
+    },
+    {
+      "path": "SourceCodes2/glib-2.42.0.tar.xz!/glib-2.42.0/gio/tests/cert-tests/cert-key.pem",
+      "reason": "Private-key pattern; retained only in original release"
+    },
+    {
+      "path": "SourceCodes2/glib-2.42.0.tar.xz!/glib-2.42.0/gio/gtlscertificate.c",
+      "reason": "Private-key pattern; retained only in original release"
+    },
+    {
+      "path": "SourceCodes2/gst-plugins-good-0.10.31.tar.xz!/gst-plugins-good-0.10.31/tests/files/test-key.pem",
+      "reason": "Private-key pattern; retained only in original release"
+    },
+    {
+      "path": "SourceCodes2/gst-wfdlpcm-0.10.1.tar.gz",
+      "reason": "Specific package provenance and redistribution license review pending"
+    },
+    {
+      "path": "SourceCodes2/libtirpc-0.2.4.tar.bz2!/libtirpc-0.2.4/INSTALL",
+      "reason": "Unsafe link target"
+    },
+    {
+      "path": "SourceCodes2/portmap-6.0.tgz",
+      "reason": "No recognized redistribution notice located in expected package paths; manual review required"
+    },
+    {
+      "path": "SourceCodes2/sqlite-autoconf-3080701.tar.gz",
+      "reason": "No recognized redistribution notice located in expected package paths; manual review required"
+    },
+    {
+      "path": "SourceCodes2/wpa_supplicant-2.3.tar.gz!/wpa_supplicant-2.3/src/tls/tlsv1_cred.c",
+      "reason": "Private-key pattern; retained only in original release"
+    }
+  ],
+  "verified_git_entries": 32497,
+  "notes": [
+    "Each package has its own directory preserving archive member paths.",
+    "Nested test archives are kept byte-for-byte as original files.",
+    "License notice detection is preliminary; only recognized upstream components are imported.",
+    "No source contents or credentials are printed. Original release retained."
+  ]
+}
