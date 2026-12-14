@@ -1,0 +1,112 @@
+name: Import verified SourceCodes package
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/import-sourcecodes.yml']
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Download and verify original
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/source-import"
+          cd "$RUNNER_TEMP/source-import"
+          gh release download v --repo "$GITHUB_REPOSITORY" --pattern SourceCodes.zip
+          echo '76a96f3b685015297f1a404fb3247d980c2b23ef696a24da1f631b2c4c58a6ff  SourceCodes.zip' | sha256sum -c -
+          gh auth setup-git
+          git clone --single-branch --branch main "https://github.com/$GITHUB_REPOSITORY.git" repo
+          cd repo
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git config core.autocrlf false
+          git config core.hooksPath /dev/null
+      - name: Import the four licensed packages with byte verification
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/source-import/repo"
+          python3 - <<'PY'
+          import zipfile, tarfile, pathlib, posixpath, hashlib, os, re, subprocess, tempfile, stat
+          base=pathlib.Path('SourceCodes')
+          assert not base.exists(), 'Destination already exists; no overwrite'
+          specs={
+            'busybox-1.21.1.tar.bz2':('busybox-1.21.1','LICENSE',b'BusyBox is distributed under version 2'),
+            'dbus-1.8.10.tar.gz':('dbus-1.8.10','COPYING',b'Academic Free License'),
+            'glibc-2.19.tar.gz':('glibc-2.19','COPYING.LIB',b'GNU LESSER GENERAL PUBLIC LICENSE'),
+            'linux-3.14.79.tar.gz':('linux-3.14.79','COPYING',b'GNU GENERAL PUBLIC LICENSE')
+          }
+          secret=re.compile(rb'-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[A-Z0-9]{16}')
+          suspect=re.compile(r'(?i)^(?:id_rsa|id_ed25519|\.env|.*\.(?:p12|pfx|jks|keystore|key))$')
+          expected={}
+          empty_dirs=[]
+          total=0
+          with zipfile.ZipFile('../SourceCodes.zip') as z:
+              assert z.testzip() is None
+              assert {i.filename for i in z.infolist() if not i.is_dir()}=={'SourceCodes/'+x for x in specs}
+              for archive,(root,license_file,marker) in specs.items():
+                  seen=set()
+                  links=[]
+                  dirs=[]
+                  with z.open('SourceCodes/'+archive) as f,tarfile.open(fileobj=f,mode='r|*') as t:
+                      for m in t:
+                          p=pathlib.PurePosixPath(m.name)
+                          assert p.parts and p.parts[0]==root and not p.is_absolute() and '..' not in p.parts and not any(x.lower()=='.git' for x in p.parts) and '\\' not in m.name and not any(ord(x)<32 for x in m.name)
+                          assert str(p) not in seen
+                          seen.add(str(p))
+                          dest=base.joinpath(*p.parts)
+                          if m.isdir():
+                              dest.mkdir(parents=True,exist_ok=True)
+                              dirs.append(dest)
+                              continue
+                          if m.issym():
+                              target=posixpath.normpath(posixpath.join(posixpath.dirname(str(p)),m.linkname))
+                              assert not posixpath.isabs(m.linkname) and (target==root or target.startswith(root+'/'))
+                              links.append((dest,m.linkname))
+                              continue
+                          assert m.isfile() and m.size<=100*1024**2
+                          total+=m.size
+                          assert total<=2*1024**3
+                          assert not suspect.match(p.name), 'Credential filename candidate: review required'
+                          data=t.extractfile(m).read()
+                          assert len(data)==m.size and not secret.search(data), 'Credential content candidate: review required'
+                          dest.parent.mkdir(parents=True,exist_ok=True)
+                          with dest.open('xb') as out: out.write(data)
+                          mode='100755' if m.mode&0o111 else '100644'
+                          os.chmod(dest,0o755 if mode=='100755' else 0o644)
+                          expected[str(dest)]=(mode,hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest(),hashlib.sha256(data).hexdigest())
+                  assert marker in (base/root/license_file).read_bytes()
+                  for dest,target in links:
+                      dest.parent.mkdir(parents=True,exist_ok=True)
+                      os.symlink(target,dest)
+                      data=os.fsencode(target)
+                      expected[str(dest)]=('120000',hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest(),hashlib.sha256(data).hexdigest())
+                  empty_dirs.extend(str(d) for d in dirs if not any(d.iterdir()))
+          assert len(expected)==63095, f'Unexpected source entry count: {len(expected)}'
+          subprocess.run(['git','add','-f','--','SourceCodes'],check=True)
+          raw=subprocess.check_output(['git','ls-files','--stage','-z','--','SourceCodes'])
+          actual={}
+          for item in raw.split(b'\0'):
+              if not item: continue
+              meta,path=item.split(b'\t',1)
+              mode,sha,stage=meta.decode().split()
+              assert stage=='0'
+              actual[os.fsdecode(path)]=(mode,sha)
+          assert actual=={p:v[:2] for p,v in expected.items()}, 'Git index differs from original bytes or executable modes'
+          print(f'Verified {len(actual)} source entries against Git blob hashes; empty directories not representable by Git: {len(empty_dirs)}')
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as out:
+              out.write(f'Imported and verified {len(actual)} source entries from the four approved packages. Empty directories not representable by Git: {len(empty_dirs)}. Original archives remain in release v.\n')
+          PY
+          git commit -m "Import original licensed SourceCodes packages without source edits"
+          git push origin HEAD:main
+          git fetch origin main
+          test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+          git ls-tree -r HEAD SourceCodes | wc -l
