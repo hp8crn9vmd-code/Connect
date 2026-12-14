@@ -1,0 +1,109 @@
+name: Restore verified source exclusions
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/restore-verified-exclusions.yml']
+permissions:
+  contents: write
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Download original and restore verified source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          gh release download v --repo "$GITHUB_REPOSITORY" --pattern SourceCodes2.zip
+          echo 'fb3809600952627b20741a9beec84cd736944e91c15a5f515694a4f4bad0c488  SourceCodes2.zip' | sha256sum -c -
+          gh auth setup-git
+          git clone --single-branch --branch main "https://github.com/$GITHUB_REPOSITORY.git" repo
+          cd repo
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git config core.hooksPath /dev/null
+          python3 - <<'PY'
+          import pathlib, tarfile, zipfile, hashlib, os, re, subprocess, json
+          root=pathlib.Path('SourceCodes2')
+          full={'portmap-6.0.tgz':('portmap-6.0','portmap_6.0/portmap.c',b'redistribution and use in source and binary forms'),'sqlite-autoconf-3080701.tar.gz':('sqlite-autoconf-3080701','sqlite-autoconf-3080701/sqlite3.c',b'public domain')}
+          selected={'glib-2.42.0.tar.xz':('glib-2.42.0','glib-2.42.0/gio/gtlscertificate.c','14bce20d68147ad5badfc01d5f03e6d9c67db964891a558e2f0bade1ed84c3af'),'wpa_supplicant-2.3.tar.gz':('wpa_supplicant-2.3','wpa_supplicant-2.3/src/tls/tlsv1_cred.c','383efbe520ba4f93a625c222d5a665856a277da60689c4fee16eeae899080311')}
+          secret=re.compile(rb'-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[A-Z0-9]{16}')
+          expected={}
+          restored=[]
+          package_reports=[]
+          def stage(package,m,data):
+              p=pathlib.PurePosixPath(m.name)
+              assert p.parts and not p.is_absolute() and '..' not in p.parts and not any(x.lower()=='.git' for x in p.parts) and '\\' not in m.name and not any(ord(x)<32 for x in m.name)
+              assert m.isfile() and len(data)==m.size and m.size<=100*1024**2
+              dest=root/package/pathlib.Path(*p.parts)
+              assert not dest.exists() and not dest.is_symlink()
+              dest.parent.mkdir(parents=True,exist_ok=True)
+              with dest.open('xb') as out: out.write(data)
+              mode='100755' if m.mode&0o111 else '100644'
+              os.chmod(dest,0o755 if mode=='100755' else 0o644)
+              sha=hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()
+              stored=subprocess.check_output(['git','hash-object','-w','--no-filters','--stdin'],input=data).decode().strip()
+              assert stored==sha
+              expected[str(dest)]=(mode,sha)
+          with zipfile.ZipFile('../SourceCodes2.zip') as z:
+              for archive,(package,notice,marker) in full.items():
+                  files=[]
+                  dirs=[]
+                  with z.open('SourceCodes2/'+archive) as f,tarfile.open(fileobj=f,mode='r|*') as t:
+                      for m in t:
+                          if m.isdir():
+                              dirs.append(m.name)
+                              continue
+                          assert m.isfile(), 'Unexpected nonregular entry'
+                          data=t.extractfile(m).read()
+                          assert not secret.search(data), 'Credential candidate'
+                          files.append((m,data))
+                  assert len({m.name for m,d in files})==len(files)
+                  assert any(m.name==notice and marker in d.lower() for m,d in files)
+                  for m,data in files: stage(package,m,data)
+                  restored.append('SourceCodes2/'+archive)
+                  empty=sum(not any(m.name.startswith(d.rstrip('/')+'/') for m,_ in files) for d in dirs)
+                  package_reports.append({'archive':'SourceCodes2/'+archive,'git_entries':len(files),'license_notices':[notice],'empty_directories_not_tracked':empty})
+              for archive,(package,path,sha) in selected.items():
+                  found=False
+                  with z.open('SourceCodes2/'+archive) as f,tarfile.open(fileobj=f,mode='r|*') as t:
+                      for m in t:
+                          if m.name!=path: continue
+                          data=t.extractfile(m).read()
+                          assert hashlib.sha256(data).hexdigest()==sha
+                          assert not re.search(rb'-----BEGIN ([A-Z0-9 ]*PRIVATE KEY)-----\s+(?:[A-Za-z0-9+/=]{16,}\s+)+-----END \1-----',data)
+                          assert not re.search(rb'gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[A-Z0-9]{16}',data)
+                          stage(package,m,data)
+                          found=True
+                  assert found
+                  restored.append('SourceCodes2/'+archive+'!/'+path)
+          assert len(expected)==49
+          subprocess.run(['git','update-index','-z','--index-info'],input=b''.join(f'{mode} {sha}\t'.encode()+os.fsencode(path)+b'\0' for path,(mode,sha) in expected.items()),check=True)
+          actual={}
+          for row in subprocess.check_output(['git','ls-files','--stage','-z','--','SourceCodes2']).split(b'\0'):
+              if not row: continue
+              meta,path=row.split(b'\t',1)
+              mode,sha,stage_no=meta.decode().split()
+              assert stage_no=='0'
+              actual[os.fsdecode(path)]=(mode,sha)
+          assert all(actual.get(p)==v for p,v in expected.items())
+          report_path=pathlib.Path('SOURCECODES2-IMPORT-REPORT.json')
+          report=json.loads(report_path.read_text())
+          report['excluded']=[e for e in report['excluded'] if e['path'] not in restored]
+          report['imported_packages'].extend(package_reports)
+          for archive in selected:
+              for p in report['imported_packages']:
+                  if p['archive']=='SourceCodes2/'+archive: p['git_entries']+=1
+          report['verified_git_entries']=len(actual)
+          report['restored_after_review']=restored
+          report_path.write_text(json.dumps(report,indent=2,ensure_ascii=True)+'\n')
+          print('RESTORED '+json.dumps({'entries':len(expected),'total':len(actual),'remaining_exclusions':len(report['excluded'])}))
+          PY
+          git add SOURCECODES2-IMPORT-REPORT.json
+          git commit -m "Restore verified BSD and public-domain packages and TLS parser source"
+          git push origin HEAD:main
+          git fetch origin main
+          test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
