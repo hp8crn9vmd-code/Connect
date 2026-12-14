@@ -1,0 +1,42 @@
+/*
+ * Copyright (C) 2014 Panasonic Corporation
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 as
+ * published by the Free Software Foundation.
+ */
+/dts-v1/;
+
+#include "gerdac.dtsi"
+
+/ {
+	compatible = "panasonic,gerdac-hwe";
+
+	chosen {
+		/* for debug: debug user_debug=31 */
+		bootargs = "console=ttyS0,460800 root=/dev/mtdblock0 slram=mtd0,0xbf000000,+0x01000000 lpj=11116544";
+	};
+
+	memory@a0000000 {
+		device_type = "memory";
+		reg = <0xa0000000 0x1f000000>; /* SDRAM: 512MB - 16MB */
+	};
+
+	uart2: serial@9c05c000 {
+		compatible = "panasonic,mn-uart";
+		fifo-size = <8>;
+		reg = <0x9c05c000 0x100>;
+		interrupts = <GIC_SPI 104 IRQ_TYPE_EDGE_RISING>;
+		clocks = <&gerda_pclk>;
+	};
+
+	uart5: serial@9c01c300 {
+		compatible = "panasonic,mn-sioext";
+		fifo-size = <64>;
+		reg = <0x9c01c300 0x100>;
+		interrupts = <GIC_SPI 102 IRQ_TYPE_LEVEL_HIGH
+			      GIC_SPI 103 IRQ_TYPE_LEVEL_HIGH>;
+		interrupt-names = "tx", "rx";
+		clocks = <&gerda_pclk>;
+	};
+};

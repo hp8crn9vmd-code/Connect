@@ -1,0 +1,6 @@
+config FB_GERDA
+	bool "Gerda framebuffer support"
+	depends on FB
+	select FB_CFB_FILLRECT
+	select FB_CFB_COPYAREA
+	select FB_CFB_IMAGEBLIT

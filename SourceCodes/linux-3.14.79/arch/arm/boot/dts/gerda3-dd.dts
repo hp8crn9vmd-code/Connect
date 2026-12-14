@@ -1,0 +1,25 @@
+/*
+ * Copyright (C) 2014 Panasonic Corporation
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 as
+ * published by the Free Software Foundation.
+ */
+/dts-v1/;
+
+#include "gerda3.dtsi"
+
+/ {
+	compatible = "panasonic,gerda3-dd";
+
+	chosen {
+		/* for debug: debug user_debug=31 */
+		bootargs = "console=ttyS0,115200 root=/dev/mtdblock0 slram=mtd0,0x58a00000,+0x00600000";
+	};
+
+	memory@58000000 {
+		device_type = "memory";
+		reg = <0x58000000 0x00a00000>; /* SDRAM: 16 MB - 6 MB */
+	};
+
+};

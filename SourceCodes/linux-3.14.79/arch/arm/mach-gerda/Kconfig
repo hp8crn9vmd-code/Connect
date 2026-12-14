@@ -1,0 +1,119 @@
+config ARCH_GERDA
+	bool "Panasonic Gerda SoCs" if ARCH_MULTI_V7
+	select ARM_ERRATA_754322
+	select ARM_ERRATA_764369
+	select ARM_ERRATA_775420
+	select ARM_ERRATA_782773
+#	select ARCH_REQUIRE_GPIOLIB
+	select CLKSRC_OF
+	select COMMON_CLK
+	select GENERIC_CLOCKEVENTS
+#	select GENERIC_IRQ_CHIP
+#	select PINCTRL
+	select ARM_GIC
+	select HAVE_SMP
+#	select HAVE_ARM_ARCH_TIMER
+#	select ARM_GLOBAL_TIMER
+	select HAVE_ARM_TWD
+	select GERDA_TIMER
+	select MN_HAS_L2CA
+	select ARCH_WANT_OPTIONAL_GPIOLIB
+
+if ARCH_GERDA
+choice
+	prompt "Panasonic Gerda SoC Selection"
+	default MACH_GERDAC
+
+config MACH_GERDA3
+	bool "Panasonic Gerda-3 SOCs support"
+
+config MACH_GERDAC
+	bool "Panasonic Gerda-C SOCs support"
+
+config MACH_GERDACDASH
+	bool "Panasonic Gerda-Cdash SOCs support"
+
+endchoice
+
+config GERDA_TIMER
+	select CLKSRC_OF
+	select CLKSRC_MMIO
+	bool
+
+config ARCH_HAS_CACHE_LINE_SIZE
+	bool
+	default n
+
+config MN_HAS_L2CA
+	bool
+	default n
+	select ARCH_HAS_CACHE_LINE_SIZE
+	select OUTER_CACHE
+	select OUTER_CACHE_SYNC
+
+config MN_L2CACHE_ENABLE
+	bool "Use L2CA (L2 Cache)"
+	depends on MN_HAS_L2CA
+	default y
+
+config SHARED_GIC
+	bool "Shared GIC resource"
+	default n
+	help
+	  This option should be enabled when the GIC is shared with
+	  Linux and the other OS.
+	  Suspend options are dependent on this option.
+	  When this option is enabled, you cannot use CONFIG_SUSPEND.
+
+menu "RT3 trace options"
+config MN_EXPORT_RIM_DBGINFO
+#	bool "Export RIM debugging information"
+	bool
+	default y
+	help
+	  This option exports the information for RIM debugging.
+
+config RT3_TRACE
+	bool "Use real time task trace (real-time task trace)"
+	default y
+	help
+	  This option enables rt3 trace.
+
+config RT3_TRACE_DO_ENABLE
+	bool "Enable real time task trace at start time"
+	depends on RT3_TRACE
+	default y
+	help
+	  This option enables real time trace at start time.
+
+config RT3_TRACE_LOG_ON_MEM
+	bool "Trace log on mem"
+	depends on RT3_TRACE
+	default y
+	help
+	  This option enables trace log on memory.
+
+config RT3_TRACE_BUFF_SIZE
+	int "Trace log buffer size in KB (64 - 8192)"
+	depends on RT3_TRACE_LOG_ON_MEM
+	default 64
+	range 64 8192
+
+config RT3_LOG_ISR
+	bool "Log interrupt service routine"
+	depends on RT3_TRACE
+	default n
+
+config RT3_LOG_EXIT_TRACE_LOG
+	bool "Log exit process"
+	depends on RT3_TRACE
+	default n
+
+config RT3_LOG_EXIT_TRACE_LOG_NUM
+	int "Trace process exit log number (32 - 32768)"
+	depends on RT3_LOG_EXIT_TRACE_LOG
+	default 256
+	range 32 32768
+endmenu
+
+endif

@@ -1,0 +1,118 @@
+/*
+ * Copyright (C) 2014 Panasonic Corporation
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 as
+ * published by the Free Software Foundation.
+ * Based on "omap4.dtsi"
+ */
+
+#include <dt-bindings/interrupt-controller/arm-gic.h>
+
+#include "skeleton.dtsi"
+
+/ {
+	compatible = "panasonic,gerdacdash";
+	interrupt-parent = <&gic>;
+
+	cpus {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		cpu1: cpu@1 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a9";
+			reg = <1>;
+		};
+	};
+
+	l2: l2-cache@610c0000 {
+		compatible = "panasonic,l2-system-cache";
+		reg = <0x610c0000 0x1000>,
+		      <0x610c0000 0x2000>,
+		      <0x610c0000 0x1000>;
+	};
+
+	gic: interrupt-controller@60001000 {
+		compatible = "arm,cortex-a9-gic";
+		interrupt-controller;
+		#interrupt-cells = <3>;
+		reg = <0x60001000 0x1000>,
+		      <0x60000100 0x100>;
+	};
+
+	local_timer: timer@60000600 {
+		compatible = "arm,cortex-a9-twd-timer";
+		reg = <0x60000600 0x20>;
+		interrupts = <GIC_PPI 13 (GIC_CPU_MASK_SIMPLE(1) | IRQ_TYPE_LEVEL_HIGH)>;
+		clocks = <&arm_periph_clk>;
+	};
+
+	timer1616_1617: timer@6c053400 {
+		compatible = "panasonic,gerda-timer";
+		reg = <0x6c053400 0x80>;
+		clocks = <&gerda_pclk>;
+	};
+
+	clocks {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		arm_periph_clk: aclk {
+			compatible = "fixed-clock";
+			clock-frequency = <50000000>;
+			#clock-cells = <0>;
+		};
+
+		gerda_pclk: pclk {
+			compatible = "fixed-clock";
+			clock-frequency = <100000000>;
+			#clock-cells = <0>;
+		};
+
+		sioext_200MHz: 200MHz {
+			compatible = "fixed-clock";
+			clock-frequency = <200000000>;
+			#clock-cells = <0>;
+		};
+	};
+
+	mali@0x6C060000 {
+		compatible = "arm,mali-400", "arm,mali-utgard";
+		reg = <0x6C060000 0x10000>;
+		interrupts = <0 188 4>, <0 188 4>, <0 188 4>, <0 188 4>, <0 188 4>, <0 188 4>, <0 188 4>;
+		interrupt-names = "IRQGP", "IRQGPMMU", "IRQPP0", "IRQPPMMU0", "IRQPP1", "IRQPPMMU1", "IRQPMU";
+	};
+
+	simple_fb@0x82600000 {
+		compatible = "simple-framebuffer";
+		reg = <0x82600000 (800 * 480 * 4)>;
+		width = <800>;
+		height = <480>;
+		stride = <(800 * 4)>;
+		format = "a8r8g8b8";
+	};
+
+	gerda_fb@0x82600000 {
+		compatible = "gerda-framebuffer";
+		reg = <0x82600000 (800 * 480 * 4 * 2)>;
+		width = <800>;
+		height = <480>;
+		stride = <(800 * 4)>;
+		format = "a8r8g8b8";
+	};
+
+	usb: usb30 {
+		compatible = "ti,gerdacd-dwc3";
+		ranges;
+		status = "okay";
+
+		dwc3@6C300000 {
+			compatible = "synopsys,dwc3";
+			maximum-speed = "high-speed";
+			dr_mode = "host";
+			reg = <0x6C300000 0x10000>;
+			interrupts = <GIC_SPI 218 IRQ_TYPE_LEVEL_HIGH>;
+		};
+	};
+};

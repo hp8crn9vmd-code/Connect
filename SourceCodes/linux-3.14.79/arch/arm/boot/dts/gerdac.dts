@@ -1,0 +1,31 @@
+
+/dts-v1/;
+
+#include "gerdac.dtsi"
+#include "gerdac_config.dtsi"
+
+/ {
+	compatible = "panasonic,gerdac-hwe";
+
+	uart4: serial@9c01c200 {
+		compatible = "panasonic,mn-uart";
+		fifo-size = <8>;
+		reg = <0x9c01c200 0x100>;
+		interrupts = <GIC_SPI 101 IRQ_TYPE_EDGE_RISING>;
+		clocks = <&gerda_pclk>;
+	};
+
+	uart5: serial@9c01c300 {
+		compatible = "panasonic,mn-sioext";
+		fifo-size = <64>;
+		timeout = <1>;
+		reg = <0x9c01c300 0x100>;
+		interrupts = <GIC_SPI 102 IRQ_TYPE_LEVEL_HIGH
+			      GIC_SPI 103 IRQ_TYPE_LEVEL_HIGH>;
+		interrupt-names = "tx", "rx";
+		clocks = <&gerda_pclk>;
+		auto-flow-control;
+		force-auto-flow-control;
+		cts-gpio-number=<81>;
+	};
+};

@@ -1,0 +1,73 @@
+/*
+ * Copyright (C) 2014 Panasonic Corporation
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 as
+ * published by the Free Software Foundation.
+ * Based on "omap4.dtsi"
+ */
+
+#include <dt-bindings/interrupt-controller/arm-gic.h>
+
+#include "skeleton.dtsi"
+
+/ {
+	compatible = "panasonic,gerdac";
+	interrupt-parent = <&gic>;
+
+	cpus {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		cpu1: cpu@1 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a9";
+			reg = <1>;
+		};
+	};
+
+	l2: l2-cache@610c0000 {
+		compatible = "panasonic,l2-system-cache";
+		reg = <0x610c0000 0x1000>,
+		      <0x610c0000 0x2000>,
+		      <0x610c0000 0x1000>;
+	};
+
+	gic: interrupt-controller@60001000 {
+		compatible = "arm,cortex-a9-gic";
+		interrupt-controller;
+		#interrupt-cells = <3>;
+		reg = <0x60001000 0x1000>,
+		      <0x60000100 0x100>;
+	};
+
+	local_timer: timer@60000600 {
+		compatible = "arm,cortex-a9-twd-timer";
+		reg = <0x60000600 0x20>;
+		interrupts = <GIC_PPI 13 (GIC_CPU_MASK_SIMPLE(1) | IRQ_TYPE_LEVEL_HIGH)>;
+		clocks = <&arm_periph_clk>;
+	};
+
+	timer1616_1617: timer@9c053400 {
+		compatible = "panasonic,gerda-timer";
+		reg = <0x9c053400 0x80>;
+		clocks = <&gerda_pclk>;
+	};
+
+	clocks {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		arm_periph_clk: aclk {
+			compatible = "fixed-clock";
+			clock-frequency = <50000000>;
+			#clock-cells = <0>;
+		};
+
+		gerda_pclk: pclk {
+			compatible = "fixed-clock";
+			clock-frequency = <100000000>;
+			#clock-cells = <0>;
+		};
+	};
+};
