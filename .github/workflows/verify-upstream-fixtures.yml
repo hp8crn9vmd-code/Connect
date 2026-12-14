@@ -1,0 +1,112 @@
+name: Verify upstream test fixtures and remaining package notices
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/verify-upstream-fixtures.yml']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Verify and restore only byte-identical public upstream test fixtures
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          gh release download v --repo "$GITHUB_REPOSITORY" --pattern SourceCodes2.zip
+          echo 'fb3809600952627b20741a9beec84cd736944e91c15a5f515694a4f4bad0c488  SourceCodes2.zip' | sha256sum -c -
+          curl --fail --location --proto '=https' --max-time 120 --retry 2 -o upstream-glib.tar.xz https://download.gnome.org/sources/glib/2.42/glib-2.42.0.tar.xz
+          curl --fail --location --proto '=https' --max-time 120 --retry 2 -o upstream-gst.tar.xz https://origin.gstreamer.freedesktop.org/src/gst-plugins-good/gst-plugins-good-0.10.31.tar.xz
+          gh auth setup-git
+          git clone --single-branch --branch main "https://github.com/$GITHUB_REPOSITORY.git" repo
+          cd repo
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git config core.hooksPath /dev/null
+          python3 - <<'PY'
+          import os, pathlib, zipfile, tarfile, hashlib, subprocess, json, re
+          targets={
+            'glib-2.42.0.tar.xz':('glib-2.42.0','../upstream-glib.tar.xz',{f'glib-2.42.0/gio/tests/cert-tests/{n}' for n in ['key-cert.pem','key.pem','key8.pem','cert-key.pem']}),
+            'gst-plugins-good-0.10.31.tar.xz':('gst-plugins-good-0.10.31','../upstream-gst.tar.xz',{'gst-plugins-good-0.10.31/tests/files/test-key.pem'})
+          }
+          report_path=pathlib.Path('SOURCECODES2-IMPORT-REPORT.json')
+          report=json.loads(report_path.read_text())
+          restored=[]
+          comparisons=[]
+          updates=[]
+          notices={}
+          with zipfile.ZipFile('../SourceCodes2.zip') as z:
+              for archive,(package,upstream,paths) in targets.items():
+                  with tarfile.open(upstream,'r:*') as t:
+                      official={p:t.extractfile(t.getmember(p)).read() for p in paths if p in t.getnames() and t.getmember(p).isfile()}
+                  with z.open('SourceCodes2/'+archive) as f,tarfile.open(fileobj=f,mode='r|*') as t:
+                      for m in t:
+                          if m.name not in paths: continue
+                          assert m.isfile() and m.size<1024*1024
+                          data=t.extractfile(m).read()
+                          equal=m.name in official and data==official[m.name]
+                          comparisons.append({'package':package,'path':m.name,'matches_public_upstream_test_fixture':equal})
+                          if not equal: continue
+                          dest=pathlib.Path('SourceCodes2')/package/m.name
+                          assert not dest.exists() and not dest.is_symlink()
+                          assert all(not p.is_symlink() for p in dest.parents)
+                          dest.parent.mkdir(parents=True,exist_ok=True)
+                          with dest.open('xb') as out: out.write(data)
+                          mode='100755' if m.mode&0o111 else '100644'
+                          os.chmod(dest,0o755 if mode=='100755' else 0o644)
+                          sha=hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()
+                          stored=subprocess.check_output(['git','hash-object','-w','--no-filters','--stdin'],input=data).decode().strip()
+                          assert stored==sha
+                          updates.append((str(dest),mode,sha))
+                          restored.append('SourceCodes2/'+archive+'!/'+m.name)
+                          for p in report['imported_packages']:
+                              if p['archive']=='SourceCodes2/'+archive: p['git_entries']+=1
+              for archive in ['gst-wfdlpcm-0.10.1.tar.gz','gcc-linaro-arm-linux-gnueabihf-4.8-2014.04_linux.tar.xz','libtirpc-0.2.4.tar.bz2']:
+                  result={'license_indicators':[],'regular_files':0,'links':0}
+                  with z.open('SourceCodes2/'+archive) as f,tarfile.open(fileobj=f,mode='r|*') as t:
+                      for m in t:
+                          if m.issym() or m.islnk():
+                              result['links']+=1
+                              if archive.startswith('libtirpc') and m.name.endswith('/INSTALL'):
+                                  result['install_link_absolute']=m.linkname.startswith('/')
+                              continue
+                          if not m.isfile(): continue
+                          result['regular_files']+=1
+                          if archive.startswith('gst-wfdlpcm'):
+                              data=t.extractfile(m).read(min(m.size,2*1024*1024))
+                              kinds=[]
+                              for label,pattern in [('GPL',rb'GNU General Public License'),('LGPL',rb'GNU (?:Lesser|Library) General Public License'),('BSD',rb'redistribution and use in source and binary forms'),('MIT-like',rb'permission is hereby granted'),('SPDX',rb'SPDX-License-Identifier:'),('proprietary_notice',rb'confidential|proprietary|all rights reserved')]:
+                                  if re.search(pattern,data,re.I): kinds.append(label)
+                              if kinds: result['license_indicators'].append({'path':m.name,'kinds':kinds})
+                          elif archive.startswith('gcc') and re.search(r'(?i)(copying|license|notice|manifest|sources|readme)',pathlib.PurePosixPath(m.name).name):
+                              if len(result['license_indicators'])<100: result['license_indicators'].append({'path':m.name})
+                  notices[archive]=result
+          if updates:
+              subprocess.run(['git','update-index','-z','--index-info'],input=b''.join(f'{mode} {sha}\t'.encode()+os.fsencode(p)+b'\0' for p,mode,sha in updates),check=True)
+              actual={}
+              for row in subprocess.check_output(['git','ls-files','--stage','-z','--','SourceCodes2']).split(b'\0'):
+                  if not row: continue
+                  meta,path=row.split(b'\t',1)
+                  mode,sha,stage=meta.decode().split()
+                  assert stage=='0'
+                  actual[os.fsdecode(path)]=(mode,sha)
+              assert all(actual.get(p)==(mode,sha) for p,mode,sha in updates)
+              report['excluded']=[e for e in report['excluded'] if e['path'] not in restored]
+              report['restored_after_review'].extend(restored)
+              report['verified_git_entries']=len(actual)
+          report['public_test_fixture_comparison']=comparisons
+          report_path.write_text(json.dumps(report,indent=2,ensure_ascii=True)+'\n')
+          print('FIXTURE REVIEW '+json.dumps({'matched':len(restored),'comparisons':comparisons,'remaining':len(report['excluded'])}))
+          print('PACKAGE REVIEW '+json.dumps(notices))
+          PY
+          git add SOURCECODES2-IMPORT-REPORT.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Verify public upstream test fixtures and restore exact matches"
+            git push origin HEAD:main
+            git fetch origin main
+            test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+          fi
