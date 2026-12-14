@@ -1,0 +1,54 @@
+name: Review remaining source exclusions
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/review-source-exclusions.yml']
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Download verified original
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          gh release download v --repo "$GITHUB_REPOSITORY" --pattern SourceCodes2.zip
+          echo 'fb3809600952627b20741a9beec84cd736944e91c15a5f515694a4f4bad0c488  SourceCodes2.zip' | sha256sum -c -
+      - name: Classify remaining exclusions without publishing contents
+        run: |
+          python3 - <<'PY'
+          import zipfile, tarfile, os, re, json, pathlib
+          targets={'portmap-6.0.tgz','sqlite-autoconf-3080701.tar.gz','gst-wfdlpcm-0.10.1.tar.gz','gcc-linaro-arm-linux-gnueabihf-4.8-2014.04_linux.tar.xz','glib-2.42.0.tar.xz','wpa_supplicant-2.3.tar.gz'}
+          license_name=re.compile(r'(?i)(copying|licen[cs]e|copyright|notice|readme|legal|sqlite3\.[ch]$|portmap\.c$)')
+          patterns={'public_domain':rb'public domain','bsd_redistribution':rb'redistribution and use in source and binary forms','gpl':rb'gnu general public license','lgpl':rb'gnu (?:lesser|library) general public license','permission_grant':rb'permission (?:is hereby granted|to use|to copy|is granted)'}
+          c_targets={'glib-2.42.0/gio/gtlscertificate.c','wpa_supplicant-2.3/src/tls/tlsv1_cred.c'}
+          report={}
+          with zipfile.ZipFile(pathlib.Path(os.environ['RUNNER_TEMP'])/'SourceCodes2.zip') as z:
+              for i in z.infolist():
+                  name=pathlib.PurePosixPath(i.filename).name
+                  if name not in targets: continue
+                  result={'license_indicators':[],'code_checks':[],'regular_files':0,'links':0}
+                  with z.open(i) as f,tarfile.open(fileobj=f,mode='r|*') as t:
+                      for m in t:
+                          if m.issym() or m.islnk(): result['links']+=1
+                          if not m.isfile(): continue
+                          result['regular_files']+=1
+                          if m.name in c_targets:
+                              data=t.extractfile(m).read()
+                              # Look for a complete PEM block with a base64 body, rather than header literals.
+                              actual=bool(re.search(rb'-----BEGIN ([A-Z0-9 ]*PRIVATE KEY)-----\s+(?:[A-Za-z0-9+/=]{16,}\s+)+-----END \1-----',data))
+                              result['code_checks'].append({'path':m.name,'complete_pem_block_detected':actual,'sha256':__import__('hashlib').sha256(data).hexdigest()})
+                          elif license_name.search(pathlib.PurePosixPath(m.name).name):
+                              data=t.extractfile(m).read(min(m.size,2*1024*1024))
+                              found=[k for k,v in patterns.items() if re.search(v,data,re.I)]
+                              if found and len(result['license_indicators'])<150:
+                                  result['license_indicators'].append({'path':m.name,'types':found})
+                  report[name]=result
+          assert set(report)==targets
+          print('REVIEW '+json.dumps(report,ensure_ascii=True))
+          PY
