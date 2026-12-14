@@ -34,17 +34,23 @@ jobs:
           name_re=re.compile(r'(?i)^(?:id_rsa|id_ed25519|\.env|.*\.(?:p12|pfx|jks|keystore|key))$')
           archive_re=re.compile(r'(?i)\.(?:tar(?:\.(?:gz|bz2|xz))?|tgz|tbz2|txz|zip)$')
           license_re=re.compile(r'(?i)^(?:copying|license|licence|copyright)(?:[.\-_].*)?$')
-          def inspect_path(name, seen, c):
+          findings=[]
+          packages=[]
+          def inspect_path(name, seen, c, chain):
               p=pathlib.PurePosixPath(name)
               if not p.parts or p.is_absolute() or '..' in p.parts or '\\' in name or any(ord(x)<32 for x in name) or re.match(r'^[A-Za-z]:',name):
                   c['unsafe_paths']+=1
               normalized=str(p)
-              if normalized in seen: c['duplicate_paths']+=1
+              if normalized in seen:
+                  c['duplicate_paths']+=1
+                  findings.append(('duplicate_path',chain+[name]))
               seen.add(normalized)
               if '.git' in p.parts: c['nested_git_entries']+=1
               if license_re.match(p.name): c['license_markers']+=1
-              if name_re.match(p.name): c['credential_filename_candidates']+=1
-          def scan_file(f, size, c):
+              if name_re.match(p.name):
+                  c['credential_filename_candidates']+=1
+                  findings.append(('credential_filename',chain+[name]))
+          def scan_file(f, size, c, chain):
               c['regular_files']+=1
               c['uncompressed_bytes']+=size
               if size>LIMIT: c['oversize_files']+=1
@@ -56,8 +62,11 @@ jobs:
                   if not b: break
                   if not found and key_re.search(tail+b): found=True
                   tail=b[-256:]
-              if found: c['credential_content_candidates']+=1
-          def inspect_archive(path, c, depth=0):
+              if found:
+                  c['credential_content_candidates']+=1
+                  findings.append(('credential_pattern',chain))
+          def inspect_archive(path, c, depth=0, chain=None):
+              chain=chain or [path.name]
               if depth>5: raise RuntimeError('Nested archive depth limit exceeded')
               c['archives']+=1
               seen=set()
@@ -68,19 +77,22 @@ jobs:
                           p=pathlib.Path(tmp)/'archive'
                           with p.open('wb') as dest: shutil.copyfileobj(f,dest,1024*1024)
                           if zipfile.is_zipfile(p) or tarfile.is_tarfile(p):
-                              inspect_archive(p,c,depth+1)
+                              if depth==0: packages.append(chain+[name])
+                              inspect_archive(p,c,depth+1,chain+[name])
                           else:
                               c['unrecognized_archive_candidates']+=1
-                              with p.open('rb') as raw: scan_file(raw,size,c)
+                              findings.append(('opaque_archive',chain+[name]))
+                              with p.open('rb') as raw: scan_file(raw,size,c,chain+[name])
                   else:
-                      scan_file(f,size,c)
+                      if depth==0: packages.append(chain+[name])
+                      scan_file(f,size,c,chain+[name])
               if zipfile.is_zipfile(path):
                   with zipfile.ZipFile(path) as z:
                       if sum(i.file_size for i in z.infolist())>MAX_TOTAL: raise RuntimeError('ZIP expansion limit exceeded')
                       for i in z.infolist():
                           c['members']+=1
                           if c['members']>MAX_MEMBERS: raise RuntimeError('Member limit exceeded')
-                          inspect_path(i.filename,seen,c)
+                          inspect_path(i.filename,seen,c,chain)
                           mode=i.external_attr>>16
                           if stat.S_ISLNK(mode): c['links_requiring_review']+=1; continue
                           if i.is_dir(): c['directories']+=1; continue
@@ -91,7 +103,7 @@ jobs:
                       for m in t:
                           c['members']+=1
                           if c['members']>MAX_MEMBERS: raise RuntimeError('Member limit exceeded')
-                          inspect_path(m.name,seen,c)
+                          inspect_path(m.name,seen,c,chain)
                           if m.isdir(): c['directories']+=1; continue
                           if m.issym() or m.islnk(): c['links_requiring_review']+=1; continue
                           if not m.isfile(): c['special_entries']+=1; continue
@@ -111,4 +123,6 @@ jobs:
                   for k,v in sorted(counts.items()): out.write(f'- {k}: {v}\n')
               out.write('\nLicense markers and credential matches are preliminary indicators, not legal clearance or a complete secret scan. Links and any findings require review before public import.\n')
           print(json.dumps(results,sort_keys=True))
+          print('PACKAGE INVENTORY '+json.dumps(packages,ensure_ascii=True))
+          print('REVIEW PATHS '+json.dumps(findings,ensure_ascii=True))
           PY
